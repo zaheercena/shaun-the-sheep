@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Rascal the Naughty Sheep"
+description = "A playable behind-the-runner farm game where Rascal the sheep jumps hurdles across three stages."
+version = "1.0.0"
+id = "artifacts/shaun-sheep-runner"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21463
+
+[services.development]
+run = "pnpm --filter @workspace/shaun-sheep-runner run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/shaun-sheep-runner", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/shaun-sheep-runner/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21463"
+BASE_PATH = "/"
