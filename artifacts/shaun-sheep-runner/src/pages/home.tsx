@@ -134,17 +134,28 @@ export default function Home() {
       <div className="runner-wrap">
         <header className="topline">
           <div className="brand">
-            <div className="brand-mark" aria-hidden="true">R</div>
-            <div><div className="brand-name">Rascal the Naughty Sheep</div><div className="brand-sub">Farmyard sprint club</div></div>
+            <div className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 40 40" width="40" height="40">
+                <ellipse cx="20" cy="25" rx="12" ry="10" fill="#f4efe4" />
+                <ellipse cx="11" cy="17" rx="5" ry="2.6" fill="#1c1c1c" transform="rotate(-20 11 17)" />
+                <ellipse cx="29" cy="17" rx="5" ry="2.6" fill="#1c1c1c" transform="rotate(20 29 17)" />
+                <ellipse cx="20" cy="17" rx="6.2" ry="6.8" fill="#1c1c1c" />
+                <ellipse cx="17.6" cy="16.4" rx="1.7" ry="2.2" fill="#f7f3ea" />
+                <ellipse cx="22.4" cy="16.4" rx="1.7" ry="2.2" fill="#f7f3ea" />
+                <ellipse cx="18" cy="11" rx="2.6" ry="2.2" fill="#f4efe4" />
+                <ellipse cx="21.4" cy="10.2" rx="3" ry="2.5" fill="#fffdf8" />
+              </svg>
+            </div>
+            <div><div className="brand-name">Shaun the Sheep</div><div className="brand-sub">Mossy Bottom sprint</div></div>
           </div>
-          <div className="edition">A little run through the countryside</div>
+          <div className="edition">A little run through the farm fields</div>
         </header>
 
         <section className="intro">
           <div>
             <div className="eyebrow">The great getaway</div>
             <h1>Ready, woolly, run.</h1>
-            <p>Keep your hooves moving. Clear every hurdle on the way home.</p>
+            <p>Keep those hooves moving. Clear every hurdle on the way back to the farm.</p>
           </div>
           <div className="score-strip">
             <div className="score-box" data-testid="score-current"><span>Run score</span><strong>{Math.floor(run.score)}</strong></div>
@@ -152,14 +163,14 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="game-card" aria-label="Rascal the Naughty Sheep game">
+        <section className="game-card" aria-label="Shaun the Sheep game">
           <div className="scene">
             <canvas
               ref={canvasRef}
               className="game-canvas"
               data-testid="canvas-game"
               data-jumping={run.jumpTime > 0}
-              aria-label="Rascal running down a farm path, seen from behind. Tap to jump."
+              aria-label="Shaun running down a farm path, seen from behind. Tap to jump."
               onPointerDown={doJump}
             />
             <div className="game-hud">
@@ -171,7 +182,7 @@ export default function Home() {
               <div className="overlay">
                 <div className="overlay-panel" role="status" data-testid="status-game">
                   <div className="overlay-kicker">{paused ? 'Take a breather' : run.status === 'ready' ? 'A sunny day for it' : run.status === 'crashed' ? 'A little tumble' : 'All the way home'}</div>
-                  <h2>{paused ? 'Run paused' : run.status === 'ready' ? 'Rascal is raring to go.' : run.status === 'crashed' ? 'Mind that hurdle!' : 'What a champion.'}</h2>
+                  <h2>{paused ? 'Run paused' : run.status === 'ready' ? 'Shaun is raring to go.' : run.status === 'crashed' ? 'Mind that hurdle!' : 'What a champion.'}</h2>
                   <p>{paused ? 'Catch your breath, then hop back into the sprint.' : run.status === 'ready' ? 'Jump over the hurdles and dash through all three farmyard stages.' : run.status === 'crashed' ? `You made it to ${level.name} with ${Math.floor(run.score)} points. Ready for another dash?` : `You crossed every field with ${Math.floor(run.score)} points. The whole flock is cheering.`}</p>
                   <button className="primary-btn" onClick={paused ? togglePause : begin} data-testid={paused ? 'button-resume' : run.status === 'ready' ? 'button-start' : 'button-restart'}>
                     {paused ? <><Play size={16} fill="currentColor" /> Keep running</> : run.status === 'ready' ? <><Play size={16} fill="currentColor" /> Start the sprint</> : <><RotateCcw size={16} /> Run it again</>}
@@ -191,7 +202,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <div className="footer-note"><Volume2 size={13} /> Three stages <b>•</b> one determined sheep <b>•</b> endless farmyard spirit</div>
+        <div className="footer-note"><Volume2 size={13} /> Three stages <b>•</b> one woolly runaway <b>•</b> endless farmyard spirit</div>
       </div>
     </main>
   );

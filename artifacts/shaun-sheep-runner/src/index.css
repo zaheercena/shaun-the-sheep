@@ -105,7 +105,8 @@ button { font: inherit; }
 .runner-wrap { max-width: 1180px; margin: 0 auto; }
 .topline { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:25px; }
 .brand { display:flex; align-items:center; gap:12px; }
-.brand-mark { width:40px; height:40px; display:grid; place-items:center; border-radius:14px; background:#376f4e; color:#fff4d9; font:900 16px Georgia,serif; transform:rotate(-5deg); box-shadow:0 4px 0 #244c37; }
+.brand-mark { width:40px; height:40px; display:grid; place-items:center; border-radius:14px; background:#6eaa4c; overflow:hidden; transform:rotate(-5deg); box-shadow:0 4px 0 #3f6d32; }
+.brand-mark svg { display:block; }
 .brand-name { font:800 14px/1.1 var(--app-font-sans); letter-spacing:.12em; text-transform:uppercase; }
 .brand-sub { margin-top:4px; color:#73836c; font:700 10px var(--app-font-mono); letter-spacing:.12em; text-transform:uppercase; }
 .edition { color:#73836c; font:700 11px var(--app-font-mono); letter-spacing:.08em; text-transform:uppercase; }
