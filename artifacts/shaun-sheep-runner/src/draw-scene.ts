@@ -1,4 +1,4 @@
-import { getLevel, jumpHeight, type GameRun } from './game-engine';
+import { getLevel, JUMP_DURATION, jumpHeight, type GameRun } from './game-engine';
 
 // Pseudo-3D view from behind the runner. z is the distance ahead of the runner.
 const FOCAL = 260;
@@ -51,7 +51,7 @@ export function drawScene(canvas: HTMLCanvasElement, run: GameRun) {
   }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-  const theme = THEMES[getLevel(run.score).id - 1];
+  const theme = THEMES[(getLevel(run.score).id - 1) % THEMES.length];
   const unit = Math.min(height / 475, width / 420);
   const horizon = height * 0.36;
   const ground = height * 0.86;
@@ -186,9 +186,9 @@ export function drawScene(canvas: HTMLCanvasElement, run: GameRun) {
     }
   };
 
-  const limb = (points: number[][], thickness: number) => {
-    ctx.strokeStyle = '#1c1c1c';
-    ctx.lineWidth = thickness * unit;
+  const limb = (points: number[][], thickness: number, scale = unit) => {
+    ctx.strokeStyle = '#2a2a2a';
+    ctx.lineWidth = thickness * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -196,93 +196,124 @@ export function drawScene(canvas: HTMLCanvasElement, run: GameRun) {
     ctx.stroke();
   };
 
-  const woolPuff = (x: number, y: number, r: number, shade = 0) => {
-    oval('#cfc6b2', x + r * 0.1, y + r * 0.16, r * 1.02, r * 1.02);
-    oval(shade ? '#e7dfd0' : '#f7f2e8', x, y, r * 0.9, r * 0.9);
-    oval('#fffdf8', x - r * 0.28, y - r * 0.3, r * 0.32, r * 0.26);
+  const woolPuff = (x: number, y: number, r: number) => {
+    oval('#e4d8c4', x + r * 0.1, y + r * 0.16, r, r);
+    oval('#f3ead8', x, y, r * 0.9, r * 0.9);
+    oval('#fffaf1', x - r * 0.26, y - r * 0.28, r * 0.32, r * 0.26);
   };
 
   const drawRunner = () => {
     const lift = jumpHeight(run.jumpTime);
     const airborne = run.jumpTime > 0;
     const running = run.status === 'playing' && !airborne;
-    const phase = run.distance / 28;
-    const u = unit * 1.28;
-    oval('rgba(40,45,25,.28)', centre, ground + 3 * unit, (48 - lift * 16) * unit, (11 - lift * 4) * unit);
-    if (run.status === 'playing' && run.jumpTime <= 0) {
-      for (let i = 0; i < 8; i += 1) {
-        const age = (run.distance / 90 + i / 8) % 1;
-        const side = i % 2 ? 1 : -1;
-        oval(
-          `rgba(240,232,210,${0.7 * (1 - age)})`,
-          centre + side * (20 + age * 34) * unit,
-          ground + (2 + age * 36) * unit,
-          (5 + age * 13) * unit,
-          (3 + age * 8) * unit,
-        );
+    // One full left-right cycle covers this much path, so the stride keeps pace with the ground.
+    const cycleDistance = 72;
+    const phase = (run.distance / cycleDistance) * Math.PI * 2;
+    const step = running ? Math.sin(phase) : 0;
+    const jumpP = airborne ? 1 - run.jumpTime / JUMP_DURATION : 0;
+    const tuck = airborne ? Math.sin(jumpP * Math.PI) : 0;
+    // Lane is 300 units wide, hurdles stand 58 tall, and roadside trees reach about 110.
+    // This scale keeps the sheep inside the path, above the rails, and under the canopy.
+    const u = unit * 0.85;
+    const squash = airborne && run.jumpTime < 0.16 ? (0.16 - run.jumpTime) / 0.16 : 0;
+    oval('rgba(40,45,25,.28)', centre, ground + 3 * unit, (32 - lift * 14) * u, (7 - lift * 3) * u);
+    if (running) {
+      for (const side of [-1, 1]) {
+        const plant = Math.max(0, -step * side);
+        if (plant < 0.15) continue;
+        for (let i = 0; i < 4; i += 1) {
+          const age = (1 - plant) * 0.35 + i * 0.18;
+          oval(
+            `rgba(240,232,210,${0.82 * (1 - age)})`,
+            centre + side * (11 + age * 26) * u,
+            ground + (2 + age * 18) * u,
+            (4 + age * 8) * u,
+            (2.4 + age * 5) * u,
+          );
+        }
       }
     }
-    const bob = running ? Math.abs(Math.cos(phase)) * 6 * u : 0;
-    const y = ground - lift * 125 * unit - bob;
-    const at = (x: number, up: number) => [centre + x * u, y - up * u];
+    // Two bobs per cycle, lowest as each foot plants. Lean sits over the planted foot.
+    const bob = running ? (0.5 - 0.5 * Math.cos(phase * 2)) * 5.2 * u : 0;
+    const lean = step * 2.4;
+    const y = ground - lift * 114 * unit - bob + squash * 6 * u;
+    const at = (x: number, up: number) => [centre + (x + lean) * u, y - up * u];
 
     for (const side of [-1, 1]) {
-      const kick = airborne ? 0.8 : running ? Math.max(0, Math.sin(phase) * side) : 0;
-      const foot = at(side * (12 + kick * 5), 4 + kick * 28 - bob / u);
-      if (airborne) foot[1] = y - 24 * u;
-      const knee = at(side * (10 + kick * 7), 26 + kick * 7);
-      limb([at(side * 8, 46), knee, foot], 6.2);
-      oval('#141414', foot[0], foot[1] + 1 * u, 7.4 * u, 4.4 * u);
+      // Opposite legs share one phase. A planted foot slides back with the path.
+      const swing = step * side;
+      const recover = Math.max(0, swing);
+      const plant = Math.max(0, -swing);
+      const hip = at(side * 8, 52 - squash * 4);
+      const foot = airborne
+        ? at(side * (7 + tuck * 2), 20 + tuck * 16)
+        : at(side * (7 + plant * 3 - recover * 2), 4 + recover * 28 - plant * 8 - bob / u);
+      const knee = airborne
+        ? at(side * (8 + tuck * 4), 34 + tuck * 6)
+        : at(side * (7 + recover * 6 - plant), 27 + recover * 12 - plant * 4);
+      limb([hip, knee, foot], 5.2, u);
+      oval('#2a2a2a', foot[0], foot[1] + 1.4 * u, (6.4 - recover * 0.8) * u, 4.6 * u);
     }
 
-    // Round claymation wool body: cream fleece, no clothes.
-    oval('#cfc6b4', ...(at(0, 72) as [number, number]), 40 * u, 38 * u);
-    oval('#f4efe4', ...(at(0, 74) as [number, number]), 38 * u, 36 * u);
-    const bodyCurls: number[][] = [];
-    for (let row = 0; row < 8; row += 1) {
-      const up = 44 + row * 8;
-      const half = row === 0 || row === 7 ? 16 : 30;
-      for (let x = -half + (row % 2) * 4.5; x <= half; x += 8.4) {
-        const wobble = ((row * 3 + Math.round(x)) % 5) - 2;
-        bodyCurls.push([x + wobble * 0.4, up + wobble * 0.3, 7.1]);
+    // Tall cream fleece body: clustered wool, longer than it is wide.
+    const [bodyX, bodyY] = at(0, 86 - squash * 4);
+    oval('#e7dcc8', bodyX, bodyY + 2 * u, 30 * u, (46 - squash * 3) * u);
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(bodyX, bodyY, 29 * u, (45 - squash * 3) * u, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#f3ead8';
+    ctx.fillRect(bodyX - 32 * u, bodyY - 48 * u, 64 * u, 96 * u);
+    for (let row = 0; row < 13; row += 1) {
+      const up = 45 + row * 6.6;
+      const t = (up - 86) / 46;
+      const half = 26 * Math.sqrt(Math.max(0.08, 1 - t * t));
+      for (let x = -half + (row % 2) * 3.1; x <= half; x += 6.1) {
+        const wobble = ((row * 5 + Math.round(x * 3)) % 7) - 3;
+        woolPuff(...(at(x + wobble * 0.45, up + wobble * 0.28) as [number, number]), 4.8 * u);
       }
     }
-    for (const [x, up, r] of bodyCurls) woolPuff(...(at(x, up) as [number, number]), r * u, x > 8 ? 1 : 0);
-
-    const sway = running ? Math.sin(phase) * 3.5 : 0;
-    woolPuff(...(at(sway, 46) as [number, number]), 10 * u);
-    for (let i = 0; i < 6; i += 1) {
-      const turn = (i / 6) * Math.PI * 2;
-      woolPuff(...(at(sway + Math.cos(turn) * 6, 46 + Math.sin(turn) * 5) as [number, number]), 4.6 * u);
+    ctx.restore();
+    // Bumpy wool rim so the silhouette reads as fleece, not a smooth oval.
+    for (let i = 0; i < 24; i += 1) {
+      const turn = (i / 24) * Math.PI * 2;
+      woolPuff(bodyX + Math.cos(turn) * 27.5 * u, bodyY + Math.sin(turn) * 43.5 * u, 4.8 * u);
     }
 
+    const sway = step * 3.2;
+    woolPuff(...(at(sway, 48) as [number, number]), 8.4 * u);
+    for (let i = 0; i < 7; i += 1) {
+      const turn = (i / 7) * Math.PI * 2;
+      woolPuff(...(at(sway + Math.cos(turn) * 4.6, 48 + Math.sin(turn) * 4.4) as [number, number]), 3.6 * u);
+    }
+
+    // Black neck and pill-shaped head, then hanging ears and the wool tuft.
+    oval('#2a2a2a', ...(at(0, 128) as [number, number]), 14 * u, 13 * u);
+    const earFlop = airborne ? 0.1 + tuck * 0.2 : running ? Math.sin(phase * 2) * 0.09 : 0;
     for (const side of [-1, 1]) {
-      const swing = running ? -Math.sin(phase) * side : 0;
-      const elbow = airborne ? at(side * 42, 88) : at(side * (36 + swing * 4), 70 + swing * 6);
-      const hand = airborne ? at(side * 44, 112) : at(side * (36 - swing * 6), 56 + swing * 14);
-      limb([at(side * 22, 78), elbow, hand], 6.4);
-      oval('#1c1c1c', hand[0], hand[1], 5.4 * u, 5.4 * u);
+      const earAngle = side * (0.98 + earFlop);
+      oval('#2a2a2a', ...(at(side * 30, 134) as [number, number]), 20 * u, 8 * u, earAngle);
+      oval('#3a3a3a', ...(at(side * 29, 134) as [number, number]), 12 * u, 3.8 * u, earAngle);
     }
+    oval('#242424', ...(at(0, 147) as [number, number]), 18 * u, 20 * u);
+    oval('#303030', ...(at(-4, 151) as [number, number]), 7.5 * u, 9.5 * u);
 
-    // Black ears flop out to the sides, then the black head and cream tuft.
-    const earLift = airborne ? 7 : running ? Math.sin(phase) * 2.2 : 0;
-    for (const side of [-1, 1]) {
-      oval('#1a1a1a', ...(at(side * 32, 118 + earLift) as [number, number]), 20 * u, 8.4 * u, side * (airborne ? -0.5 : 0.22));
-      oval('#2e2e2e', ...(at(side * 31, 118 + earLift) as [number, number]), 12 * u, 4.2 * u, side * (airborne ? -0.5 : 0.22));
-    }
-    oval('#151515', ...(at(0, 120) as [number, number]), 20 * u, 22 * u);
-    oval('#262626', ...(at(-5, 124) as [number, number]), 9 * u, 11 * u);
-    woolPuff(...(at(-7, 138) as [number, number]), 8.4 * u);
-    woolPuff(...(at(3, 142) as [number, number]), 9.4 * u);
-    woolPuff(...(at(12, 136) as [number, number]), 7.4 * u);
-    woolPuff(...(at(1, 148) as [number, number]), 6.6 * u);
+    const tuftBob = running ? Math.sin(phase * 2) * 2.2 : airborne ? tuck * 3 : 0;
+    const tuft: number[][] = [
+      [0, 170, 10.4], [-9, 165, 8.2], [9, 165, 8.2], [-13, 158, 6.8], [13, 158, 6.8],
+      [-5, 174, 7.2], [6, 175, 7.4], [0, 161, 8.6], [-8, 172, 6], [8, 171, 6],
+      [0, 178, 5.6], [-3, 156, 6.4], [4, 156, 6.2],
+    ];
+    for (const [x, up, r] of tuft) woolPuff(...(at(x, up + tuftBob) as [number, number]), r * u);
   };
 
   const ahead = run.hurdles
     .map((hurdle) => hurdle.distance - run.distance)
     .filter((z) => z > -FOCAL * 0.45 && z < 2000)
     .sort((a, b) => b - a);
-  ahead.filter((z) => z >= 0).forEach(drawHurdle);
+  ahead.filter((z) => z >= 18).forEach(drawHurdle);
+  // Keep the hurdle under the sheep while it is being cleared, then let it pass the camera.
+  ahead.filter((z) => z < 18 && z >= -36).forEach(drawHurdle);
   drawRunner();
-  ahead.filter((z) => z < 0).forEach(drawHurdle);
+  ahead.filter((z) => z < -36).forEach(drawHurdle);
 }
