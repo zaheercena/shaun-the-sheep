@@ -1,2 +1,2 @@
 # shaun-the-sheep
-A behind-the-runner hurdle game with three stages.
+An endless behind-the-runner farm chase. Shaun slipped the gate, and the fields keep going.

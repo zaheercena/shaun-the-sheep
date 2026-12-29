@@ -1,4 +1,4 @@
-export type GameStatus = "ready" | "playing" | "crashed" | "complete";
+export type GameStatus = "ready" | "playing" | "crashed";
 
 export type Level = {
   id: number;
@@ -8,13 +8,14 @@ export type Level = {
   goalScore: number;
   speed: number;
   hurdleGap: number;
+  lap: number;
 };
 
-export const LEVELS: Level[] = [
+export const LEVELS: Omit<Level, "lap">[] = [
   {
     id: 1,
     name: "Mossy Bottom",
-    setting: "A sunny dash through the farm fields",
+    setting: "Shaun slips the open gate and bolts",
     startScore: 0,
     goalScore: 160,
     speed: 285,
@@ -23,7 +24,7 @@ export const LEVELS: Level[] = [
   {
     id: 2,
     name: "Windy Hill",
-    setting: "The path gets steeper and quicker",
+    setting: "Bitzer's whistle rides the wind",
     startScore: 160,
     goalScore: 380,
     speed: 345,
@@ -32,7 +33,7 @@ export const LEVELS: Level[] = [
   {
     id: 3,
     name: "Moonlit Farm",
-    setting: "One last sprint under the stars",
+    setting: "The Farmer's windows light up",
     startScore: 380,
     goalScore: 660,
     speed: 410,
@@ -59,6 +60,10 @@ export type GameRun = {
 
 export const JUMP_DURATION = 0.82;
 export const VIEW_DISTANCE = 1100;
+export const CYCLE_SCORE = LEVELS[LEVELS.length - 1].goalScore;
+const LAP_SPEED = 38;
+const LAP_GAP = 22;
+const MIN_HURDLE_GAP = 290;
 // A press this close to landing is remembered and jumps again on touchdown.
 const JUMP_BUFFER = 0.18;
 // Fraction of the peak height needed to clear a hurdle.
@@ -99,8 +104,22 @@ export function jumpHeight(jumpTime: number): number {
   return 4 * p * (1 - p);
 }
 
+export function getLap(score: number): number {
+  return Math.floor(Math.max(0, score) / CYCLE_SCORE);
+}
+
 export function getLevel(score: number): Level {
-  return [...LEVELS].reverse().find((level) => score >= level.startScore) ?? LEVELS[0];
+  const lap = getLap(score);
+  const within = score - lap * CYCLE_SCORE;
+  const base = [...LEVELS].reverse().find((level) => within >= level.startScore) ?? LEVELS[0];
+  return {
+    ...base,
+    lap,
+    startScore: lap * CYCLE_SCORE + base.startScore,
+    goalScore: lap * CYCLE_SCORE + base.goalScore,
+    speed: base.speed + lap * LAP_SPEED,
+    hurdleGap: Math.max(MIN_HURDLE_GAP, base.hurdleGap - lap * LAP_GAP),
+  };
 }
 
 function ensureUpcomingHurdles(run: GameRun, level: Level): GameRun {
@@ -143,14 +162,10 @@ export function stepRun(run: GameRun, deltaSeconds: number): GameRun {
     score += 15;
   }
 
-  next = {
+  return {
     ...next,
     score,
     hurdles: next.hurdles.filter((hurdle) => hurdle.distance > distance - 200),
     lastPassedHurdleId: passed,
   };
-
-  const goal = LEVELS[LEVELS.length - 1].goalScore;
-  if (score >= goal) return { ...next, status: "complete", score: goal };
-  return next;
 }

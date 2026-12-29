@@ -19,7 +19,7 @@ export default function Home() {
   const runRef = useRef(run);
   const pausedRef = useRef(paused);
   const previousFrame = useRef(0);
-  const priorLevel = useRef(1);
+  const priorStage = useRef('0-1');
   const transitionTimer = useRef<number | undefined>(undefined);
   runRef.current = run;
   pausedRef.current = paused;
@@ -27,7 +27,7 @@ export default function Home() {
   const commit = useCallback((next: GameRun) => {
     runRef.current = next;
     setRun(next);
-    if (next.status === 'crashed' || next.status === 'complete') {
+    if (next.status === 'crashed') {
       const updated = saveBestScore(next.score);
       setBest(updated);
     }
@@ -35,7 +35,7 @@ export default function Home() {
 
   const begin = useCallback(() => {
     window.clearTimeout(transitionTimer.current);
-    priorLevel.current = 1;
+    priorStage.current = '0-1';
     setTransition('');
     setPaused(false);
     pausedRef.current = false;
@@ -74,9 +74,14 @@ export default function Home() {
           const next = stepRun(runRef.current, delta);
           if (next !== runRef.current) commit(next);
           const nextLevel = getLevel(next.score);
-          if (nextLevel.id > priorLevel.current) {
-            priorLevel.current = nextLevel.id;
-            setTransition(`Level ${nextLevel.id} · ${nextLevel.name}`);
+          const stageKey = `${nextLevel.lap}-${nextLevel.id}`;
+          if (stageKey !== priorStage.current) {
+            priorStage.current = stageKey;
+            setTransition(
+              nextLevel.lap > 0 && nextLevel.id === 1
+                ? `Lap ${nextLevel.lap + 1} · Bitzer is closer`
+                : `${nextLevel.name} · ${nextLevel.setting}`,
+            );
             window.clearTimeout(transitionTimer.current);
             transitionTimer.current = window.setTimeout(() => setTransition(''), 1900);
           }
@@ -136,26 +141,25 @@ export default function Home() {
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 40 40" width="40" height="40">
-                <ellipse cx="20" cy="25" rx="12" ry="10" fill="#f4efe4" />
-                <ellipse cx="11" cy="17" rx="5" ry="2.6" fill="#1c1c1c" transform="rotate(-20 11 17)" />
-                <ellipse cx="29" cy="17" rx="5" ry="2.6" fill="#1c1c1c" transform="rotate(20 29 17)" />
-                <ellipse cx="20" cy="17" rx="6.2" ry="6.8" fill="#1c1c1c" />
-                <ellipse cx="17.6" cy="16.4" rx="1.7" ry="2.2" fill="#f7f3ea" />
-                <ellipse cx="22.4" cy="16.4" rx="1.7" ry="2.2" fill="#f7f3ea" />
-                <ellipse cx="18" cy="11" rx="2.6" ry="2.2" fill="#f4efe4" />
-                <ellipse cx="21.4" cy="10.2" rx="3" ry="2.5" fill="#fffdf8" />
+                <ellipse cx="20" cy="27" rx="8.5" ry="10" fill="#f3ead8" />
+                <ellipse cx="11.5" cy="16.5" rx="6.2" ry="2.5" fill="#2a2a2a" transform="rotate(52 11.5 16.5)" />
+                <ellipse cx="28.5" cy="16.5" rx="6.2" ry="2.5" fill="#2a2a2a" transform="rotate(-52 28.5 16.5)" />
+                <ellipse cx="20" cy="16" rx="6" ry="6.6" fill="#2a2a2a" />
+                <ellipse cx="16.2" cy="9.4" rx="3.4" ry="3" fill="#f3ead8" />
+                <ellipse cx="20.2" cy="8.2" rx="4" ry="3.5" fill="#fffaf1" />
+                <ellipse cx="24" cy="9.6" rx="3.2" ry="2.8" fill="#f3ead8" />
               </svg>
             </div>
-            <div><div className="brand-name">Shaun the Sheep</div><div className="brand-sub">Mossy Bottom sprint</div></div>
+            <div><div className="brand-name">Shaun the Sheep</div><div className="brand-sub">The open gate</div></div>
           </div>
-          <div className="edition">A little run through the farm fields</div>
+          <div className="edition">Bitzer is on the trail</div>
         </header>
 
         <section className="intro">
           <div>
-            <div className="eyebrow">The great getaway</div>
-            <h1>Ready, woolly, run.</h1>
-            <p>Keep those hooves moving. Clear every hurdle on the way back to the farm.</p>
+            <div className="eyebrow">The great escape</div>
+            <h1>The gate is open.</h1>
+            <p>Shaun slipped out of Mossy Bottom. Jump the Farmer's fences and stay ahead of Bitzer. The fields never run out.</p>
           </div>
           <div className="score-strip">
             <div className="score-box" data-testid="score-current"><span>Run score</span><strong>{Math.floor(run.score)}</strong></div>
@@ -174,18 +178,18 @@ export default function Home() {
               onPointerDown={doJump}
             />
             <div className="game-hud">
-              <div className="level-pill" data-testid="status-level">Stage {level.id} · {level.name}</div>
+              <div className="level-pill" data-testid="status-level">{level.lap > 0 ? `Lap ${level.lap + 1} · ${level.name}` : `Stage ${level.id} · ${level.name}`}</div>
               <div className="progress-pill" data-testid="status-progress">{Math.floor(progress)}% to next field</div>
             </div>
             {transition && isRunning && !paused && <div className="level-toast" data-testid="status-transition">{transition}</div>}
-            {(run.status === 'ready' || run.status === 'crashed' || run.status === 'complete' || paused) && (
+            {(run.status === 'ready' || run.status === 'crashed' || paused) && (
               <div className="overlay">
                 <div className="overlay-panel" role="status" data-testid="status-game">
-                  <div className="overlay-kicker">{paused ? 'Take a breather' : run.status === 'ready' ? 'A sunny day for it' : run.status === 'crashed' ? 'A little tumble' : 'All the way home'}</div>
-                  <h2>{paused ? 'Run paused' : run.status === 'ready' ? 'Shaun is raring to go.' : run.status === 'crashed' ? 'Mind that hurdle!' : 'What a champion.'}</h2>
-                  <p>{paused ? 'Catch your breath, then hop back into the sprint.' : run.status === 'ready' ? 'Jump over the hurdles and dash through all three farmyard stages.' : run.status === 'crashed' ? `You made it to ${level.name} with ${Math.floor(run.score)} points. Ready for another dash?` : `You crossed every field with ${Math.floor(run.score)} points. The whole flock is cheering.`}</p>
+                  <div className="overlay-kicker">{paused ? 'Take a breather' : run.status === 'ready' ? 'Bitzer is coming' : 'Caught'}</div>
+                  <h2>{paused ? 'Run paused' : run.status === 'ready' ? 'Shaun is off.' : 'Bitzer caught up!'}</h2>
+                  <p>{paused ? 'Catch your breath, then hop back into the chase.' : run.status === 'ready' ? 'The latch is loose, the flock is watching, and the path keeps going. Run until Bitzer catches up.' : `You made it through ${level.name} with ${Math.floor(run.score)} points. The chase starts again whenever you are ready.`}</p>
                   <button className="primary-btn" onClick={paused ? togglePause : begin} data-testid={paused ? 'button-resume' : run.status === 'ready' ? 'button-start' : 'button-restart'}>
-                    {paused ? <><Play size={16} fill="currentColor" /> Keep running</> : run.status === 'ready' ? <><Play size={16} fill="currentColor" /> Start the sprint</> : <><RotateCcw size={16} /> Run it again</>}
+                    {paused ? <><Play size={16} fill="currentColor" /> Keep running</> : run.status === 'ready' ? <><Play size={16} fill="currentColor" /> Start the chase</> : <><RotateCcw size={16} /> Run it again</>}
                   </button>
                 </div>
               </div>
@@ -202,7 +206,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <div className="footer-note"><Volume2 size={13} /> Three stages <b>•</b> one woolly runaway <b>•</b> endless farmyard spirit</div>
+        <div className="footer-note"><Volume2 size={13} /> Endless fields <b>•</b> Bitzer on the trail <b>•</b> one woolly runaway</div>
       </div>
     </main>
   );

@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "Shaun the Sheep"
-description = "A playable behind-the-runner farm game where Shaun the sheep jumps hurdles across three stages."
+description = "An endless behind-the-runner farm chase where Shaun jumps hurdles and stays ahead of Bitzer."
 version = "1.0.0"
 id = "artifacts/shaun-sheep-runner"
 router = "path"
