@@ -13,7 +13,7 @@ export type Level = {
 export const LEVELS: Level[] = [
   {
     id: 1,
-    name: "Mossy Meadow",
+    name: "Mossy Bottom",
     setting: "A sunny dash through the farm fields",
     startScore: 0,
     goalScore: 160,
